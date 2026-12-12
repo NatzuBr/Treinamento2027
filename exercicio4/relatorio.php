@@ -1,9 +1,6 @@
 <?php
 declare(strict_types=1);
 
-ini_set('display_errors', '1');
-error_reporting(E_ALL);
-
 $produtos = [
     ['nome' => 'Cidre',           'peso' => 0.75, 'preco' => 18.90, 'estoque' => 24, 'ativo' => true],
     ['nome' => 'Jus de pomme',    'peso' => 1.00, 'preco' => 12.50, 'estoque' => 0,  'ativo' => true],
@@ -64,7 +61,6 @@ function resumirProdutos(array $produtos): array
         }
     }
 
-    // Busca o primeiro urgente e para imediatamente com break
     $primeiroUrgente = null;
     foreach ($produtos as $p) {
         if (!$p['ativo']) {
@@ -78,7 +74,6 @@ function resumirProdutos(array $produtos): array
         }
     }
 
-    // Proteção contra divisão por zero
     $precoMedio = $ativos > 0 ? $somaPrecos / $ativos : null;
 
     return [
@@ -131,7 +126,6 @@ function tabelaDeDescontos(float $preco, int $de, int $ate, int $passo): array
 
 $resumo = resumirProdutos($produtos);
 
-// Busca o estoque do primeiro urgente (se existir) para calcular a reposição
 $reposicao = null;
 if ($resumo['primeiroUrgente'] !== null) {
     $estoqueUrgente = 0;
@@ -144,7 +138,6 @@ if ($resumo['primeiroUrgente'] !== null) {
     $reposicao = lotesParaReposicao($estoqueUrgente, 12, 30);
 }
 
-// Tabela de descontos do produto mais caro (0% a 25%, passo 5)
 $descontosMaisCaro = $resumo['maisCaro'] !== null
     ? tabelaDeDescontos($resumo['maisCaro']['preco'], 0, 25, 5)
     : [];
@@ -186,123 +179,98 @@ foreach ($testes as $t) {
 }
 $totalTestes = count($testes);
 ?>
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exercício 4 — Relatório de Estoque</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Relatório de Produtos e Testes</title>
 </head>
 <body>
-    <div class="container">
-        <h1>Relatório de Estoque — Produtos Franceses</h1>
 
-        <?php if (count($produtos) === 0): ?>
-            <p class="aviso">Nenhum produto cadastrado.</p>
-        <?php else: ?>
-            <h2>Catálogo de Produtos</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nome</th>
-                        <th>Preço</th>
-                        <th>Peso</th>
-                        <th>Estoque</th>
-                        <th>Situação</th>
-                        <th>Valor em estoque</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($produtos as $p): ?>
-                        <tr class="<?= $p['ativo'] ? '' : 'inativo' ?>">
-                            <td><?= htmlspecialchars($p['nome'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td>R$ <?= number_format($p['preco'], 2, ',', '.') ?></td>
-                            <td><?= number_format($p['peso'], 2, ',', '.') ?> kg</td>
-                            <td><?= $p['estoque'] ?></td>
-                            <td><?= $p['ativo'] ? situacaoDoEstoque($p['estoque']) : '—' ?></td>
-                            <td><?= $p['ativo'] ? 'R$ ' . number_format($p['preco'] * $p['estoque'], 2, ',', '.') : '—' ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+    <h1>Relatório de Estoque</h1>
 
-            <h2>Resumo do Estoque</h2>
-            <?php if ($resumo['ativos'] === 0): ?>
-                <p class="aviso">Nenhum produto ativo.</p>
-            <?php else: ?>
-                <ul>
-                    <li>Ativos: <?= $resumo['ativos'] ?> · Inativos: <?= $resumo['inativos'] ?></li>
-                    <li>Valor total do estoque: R$ <?= number_format($resumo['valorEstoque'], 2, ',', '.') ?></li>
-                    <li>Peso total do estoque: <?= number_format($resumo['pesoEstoque'], 1, ',', '.') ?> kg</li>
-                    <li>Preço médio: R$ <?= number_format($resumo['precoMedio'], 2, ',', '.') ?></li>
-                    <li>Mais caro: <?= htmlspecialchars($resumo['maisCaro']['nome'], ENT_QUOTES, 'UTF-8') ?> (R$ <?= number_format($resumo['maisCaro']['preco'], 2, ',', '.') ?>)</li>
-                    <li>Mais barato: <?= htmlspecialchars($resumo['maisBarato']['nome'], ENT_QUOTES, 'UTF-8') ?> (R$ <?= number_format($resumo['maisBarato']['preco'], 2, ',', '.') ?>)</li>
-                </ul>
+    <p>Ativos: <?= $resumo['ativos'] ?> | Inativos: <?= $resumo['inativos'] ?></p>
+    <p>Valor total em estoque: R$ <?= number_format($resumo['valorEstoque'], 2, ',', '.') ?></p>
+    <p>Peso total em estoque: <?= number_format($resumo['pesoEstoque'], 2, ',', '.') ?> kg</p>
+    <p>Preço médio (ativos): <?= $resumo['precoMedio'] !== null ? 'R$ ' . number_format($resumo['precoMedio'], 2, ',', '.') : '-' ?></p>
+    <p>Mais caro: <?= $resumo['maisCaro'] ? htmlspecialchars($resumo['maisCaro']['nome']) : '-' ?> | Mais barato: <?= $resumo['maisBarato'] ? htmlspecialchars($resumo['maisBarato']['nome']) : '-' ?></p>
+    <p>Por situação (ativos): Esgotado: <?= $resumo['porSituacao']['Esgotado'] ?> | Baixo: <?= $resumo['porSituacao']['Baixo'] ?> | Normal: <?= $resumo['porSituacao']['Normal'] ?></p>
 
-                <h3>Contagem por situação</h3>
-                <ul>
-                    <?php foreach ($resumo['porSituacao'] as $situacao => $qtd): ?>
-                        <li><?= htmlspecialchars($situacao, ENT_QUOTES, 'UTF-8') ?>: <?= $qtd ?></li>
-                    <?php endforeach; ?>
-                </ul>
+    <h2>Catálogo de Produtos</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Peso (kg)</th>
+                <th>Preço</th>
+                <th>Estoque</th>
+                <th>Situação</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($produtos as $p): ?>
+                <?php $sit = situacaoDoEstoque($p['estoque']); ?>
+                <tr>
+                    <td><?= htmlspecialchars($p['nome']) ?></td>
+                    <td><?= number_format($p['peso'], 2, ',', '.') ?></td>
+                    <td>R$ <?= number_format($p['preco'], 2, ',', '.') ?></td>
+                    <td><?= $p['estoque'] ?></td>
+                    <td><?= $sit ?></td>
+                    <td><?= $p['ativo'] ? 'Ativo' : 'Inativo' ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
 
-                <h2>Reposição Urgente</h2>
-                <?php if ($resumo['primeiroUrgente'] === null): ?>
-                    <p>Nenhum produto precisa de reposição.</p>
-                <?php else: ?>
-                    <p>
-                        Primeiro produto a repor: <strong><?= htmlspecialchars($resumo['primeiroUrgente'], ENT_QUOTES, 'UTF-8') ?></strong>.
-                        Com lotes de 12 unidades, são necessários <?= $reposicao['lotes'] ?> lotes para chegar a pelo menos 30 unidades
-                        (estoque final: <?= $reposicao['estoqueFinal'] ?>).
-                    </p>
-                <?php endif; ?>
+    <h2>Reposição do Primeiro Urgente</h2>
+    <?php if ($resumo['primeiroUrgente'] !== null && $reposicao !== null): ?>
+        <p>
+            Produto: <?= htmlspecialchars($resumo['primeiroUrgente']) ?> —
+            Lotes: <?= $reposicao['lotes'] ?> —
+            Estoque final: <?= $reposicao['estoqueFinal'] ?>
+        </p>
+    <?php else: ?>
+        <p>Nenhum produto ativo com estoque urgente.</p>
+    <?php endif; ?>
 
-                <h2>Simulação de Descontos — <?= htmlspecialchars($resumo['maisCaro']['nome'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Desconto</th>
-                            <th>Preço final</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($descontosMaisCaro as $linha): ?>
-                            <tr>
-                                <td><?= $linha['percentual'] ?>%</td>
-                                <td>R$ <?= number_format($linha['preco'], 2, ',', '.') ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            <?php endif; ?>
-        <?php endif; ?>
-
-        <h2>Testes</h2>
-        <div class="resumo <?= $passaram === $totalTestes ? 'sucesso' : 'falha' ?>">
-            <?= $passaram ?> de <?= $totalTestes ?> testes passaram
-        </div>
-        <table>
+    <?php if ($resumo['maisCaro'] !== null): ?>
+        <h2>Tabela de Descontos — <?= htmlspecialchars($resumo['maisCaro']['nome']) ?></h2>
+        <table border="1">
             <thead>
                 <tr>
-                    <th>Teste</th>
-                    <th>Status</th>
+                    <th>Desconto</th>
+                    <th>Preço Final</th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($testes as $t): ?>
-                    <tr class="<?= $t['ok'] ? 'ok-row' : 'fail-row' ?>">
-                        <td><?= htmlspecialchars($t['nome'], ENT_QUOTES, 'UTF-8') ?></td>
-                        <td>
-                            <span class="badge <?= $t['ok'] ? 'badge-ok' : 'badge-fail' ?>">
-                                <?= $t['ok'] ? 'OK' : 'FALHOU' ?>
-                            </span>
-                        </td>
+                <?php foreach ($descontosMaisCaro as $linha): ?>
+                    <tr>
+                        <td><?= $linha['percentual'] ?>%</td>
+                        <td>R$ <?= number_format($linha['preco'], 2, ',', '.') ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
-    </div>
+    <?php endif; ?>
+
+    <h2>Testes Automatizados (<?= $passaram ?>/<?= $totalTestes ?> passaram)</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Caso de Teste</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($testes as $t): ?>
+                <tr>
+                    <td><?= htmlspecialchars($t['nome']) ?></td>
+                    <td><?= $t['ok'] ? 'PASSOU' : 'FALHOU' ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+
 </body>
 </html>

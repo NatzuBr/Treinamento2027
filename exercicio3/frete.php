@@ -1,19 +1,16 @@
 <?php
 declare(strict_types=1);
 
-ini_set('display_errors', '1');
-error_reporting(E_ALL);
-
-// Constantes das regras de negócio
 const PESO_MAXIMO = 30.0;
 const ADICIONAL_EXPRESSO = 1.40;
 const LIMITE_FRETE_GRATIS_PADRAO = 300.0;
 const LIMITE_FRETE_GRATIS_NORTE = 500.0;
 const TOLERANCIA_FLOAT = 0.005;
 
-// ============================================================================
-// FUNÇÕES DE CÁLCULO
-// ============================================================================
+function e(string $texto): string
+{
+    return htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
 
 function normalizarRegiao(string $regiao): string
 {
@@ -74,7 +71,6 @@ function calcularFrete(
     float $valorPedido,
     bool $expresso = false
 ): array {
-    // 1. Validação do peso (retorno antecipado)
     $valorBase = valorBasePorPeso($peso);
     if ($valorBase === null) {
         return [
@@ -86,7 +82,6 @@ function calcularFrete(
         ];
     }
 
-    // 2. Validação da região (retorno antecipado)
     $regiaoNorm = normalizarRegiao($regiao);
     $multiplicador = multiplicadorDaRegiao($regiaoNorm);
     if ($multiplicador === null) {
@@ -99,7 +94,6 @@ function calcularFrete(
         ];
     }
 
-    // 3. Validação do valor do pedido (retorno antecipado)
     if ($valorPedido < 0.0) {
         return [
             'ok' => false,
@@ -110,11 +104,9 @@ function calcularFrete(
         ];
     }
 
-    // 4. Cálculo base de valor e prazo
     $prazo = prazoDaRegiao($regiaoNorm);
     $valor = $valorBase * $multiplicador;
 
-    // 5. Regra de frete grátis (só vale se NÃO for expresso)
     if (!$expresso && $valorPedido >= limiteFreteGratis($regiaoNorm)) {
         $prazoTexto = descreverPrazo($prazo);
         return [
@@ -126,13 +118,11 @@ function calcularFrete(
         ];
     }
 
-    // 6. Regra de entrega expressa
     if ($expresso) {
         $valor *= ADICIONAL_EXPRESSO;
         $prazo = max(1, (int) ceil($prazo / 2));
     }
 
-    // 7. Arredondamento único no valor final
     $valorFinal = round($valor, 2);
     $valorFormatado = number_format($valorFinal, 2, ',', '.');
     $prazoTexto = descreverPrazo($prazo);
@@ -150,10 +140,6 @@ function calcularFrete(
         'mensagem' => $mensagem,
     ];
 }
-
-// ============================================================================
-// BATERIA DE TESTES (23 CASOS)
-// ============================================================================
 
 $casosDeTeste = [
     ['id' => 1,  'peso' => 0.5,   'regiao' => 'sudeste',      'pedido' => 100.0,  'expresso' => false, 'ok' => true,  'valor' => 12.00,  'prazo' => 2,    'gratis' => false, 'erroCampo' => null],
@@ -212,10 +198,6 @@ foreach ($casosDeTeste as $caso) {
 
 $totalTestes = count($casosDeTeste);
 
-// ============================================================================
-// SIMULADOR DE PEDIDOS (5 EXEMPLOS)
-// ============================================================================
-
 $pedidosSimulados = [
     ['descricao' => 'Livro técnico',        'peso' => 0.8,  'regiao' => 'Sudeste',      'pedido' => 89.90,  'expresso' => false],
     ['descricao' => 'Monitor 27"',          'peso' => 6.5,  'regiao' => 'Centro-Oeste', 'pedido' => 1250.0, 'expresso' => false],
@@ -223,97 +205,100 @@ $pedidosSimulados = [
     ['descricao' => 'Encomenda espacial',   'peso' => 2.0,  'regiao' => 'lua',          'pedido' => 200.0,  'expresso' => false],
     ['descricao' => 'Geladeira industrial', 'peso' => 45.0, 'regiao' => 'Norte',        'pedido' => 3000.0, 'expresso' => false],
 ];
+
+$mensagensSimuladas = [];
+foreach ($pedidosSimulados as $pedido) {
+    $res = calcularFrete(
+        $pedido['peso'],
+        $pedido['regiao'],
+        $pedido['pedido'],
+        $pedido['expresso']
+    );
+    $mensagensSimuladas[] = [
+        'pedido' => $pedido,
+        'resultado' => $res,
+    ];
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exercício 3 — Cálculo de Frete e Testes</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Calculadora de Frete</title>
 </head>
 <body>
-    <div class="container">
-        <h1>Bateria de Testes — Cálculo de Frete</h1>
+    <h1>Calculadora de Frete</h1>
 
-        <div class="resumo <?= $passaram === $totalTestes ? 'sucesso' : 'falha' ?>">
-            <?= $passaram ?> de <?= $totalTestes ?> testes passaram
-        </div>
+    <h2>Bateria de Testes</h2>
+    <p><strong><?= e((string) $passaram) ?> de <?= e((string) $totalTestes) ?> testes passaram</strong></p>
 
-        <table>
-            <thead>
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Entrada</th>
+                <th>Esperado</th>
+                <th>Obtido</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($resultadosTestes as $item): ?>
+                <?php
+                $c = $item['caso'];
+                $o = $item['obtido'];
+                $expressoTxt = $c['expresso'] ? 'sim' : 'não';
+                $entradaTxt = "peso={$c['peso']}, regiao=\"{$c['regiao']}\", pedido={$c['pedido']}, expresso={$expressoTxt}";
+                $esperadoTxt = "ok=" . ($c['ok'] ? 'true' : 'false')
+                    . ", valor=" . number_format($c['valor'], 2, ',', '.')
+                    . ", prazo=" . ($c['prazo'] === null ? 'null' : (string) $c['prazo'])
+                    . ", gratis=" . ($c['gratis'] ? 'true' : 'false');
+                $obtidoTxt = "ok=" . ($o['ok'] ? 'true' : 'false')
+                    . ", valor=" . number_format($o['valor'], 2, ',', '.')
+                    . ", prazo=" . ($o['prazo'] === null ? 'null' : (string) $o['prazo'])
+                    . ", gratis=" . ($o['gratis'] ? 'true' : 'false')
+                    . " | " . $o['mensagem'];
+                ?>
                 <tr>
-                    <th>#</th>
-                    <th>Entrada</th>
-                    <th>Esperado</th>
-                    <th>Obtido</th>
-                    <th>Status</th>
+                    <td><?= e((string) $c['id']) ?></td>
+                    <td><?= e($entradaTxt) ?></td>
+                    <td><?= e($esperadoTxt) ?></td>
+                    <td><?= e($obtidoTxt) ?></td>
+                    <td><?= $item['passou'] ? 'OK' : 'FALHOU' ?></td>
                 </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($resultadosTestes as $item): ?>
-                    <?php
-                        $c = $item['caso'];
-                        $o = $item['obtido'];
-                        $expLabel = $c['expresso'] ? 'expresso' : 'normal';
-                        $espPrazo = $c['prazo'] === null ? 'nulo' : $c['prazo'];
-                        $obtPrazo = $o['prazo'] === null ? 'nulo' : $o['prazo'];
-                    ?>
-                    <tr class="<?= $item['passou'] ? 'ok-row' : 'fail-row' ?>">
-                        <td><?= $c['id'] ?></td>
-                        <td>
-                            <?= $c['peso'] ?> kg ·
-                            <code><?= htmlspecialchars($c['regiao'], ENT_QUOTES, 'UTF-8') ?></code> ·
-                            R$ <?= number_format($c['pedido'], 2, ',', '.') ?> ·
-                            <?= $expLabel ?>
-                        </td>
-                        <td>
-                            ok=<?= $c['ok'] ? 'sim' : 'não' ?> ·
-                            R$ <?= number_format($c['valor'], 2, ',', '.') ?> ·
-                            prazo=<?= $espPrazo ?> ·
-                            grátis=<?= $c['gratis'] ? 'sim' : 'não' ?>
-                        </td>
-                        <td>
-                            ok=<?= $o['ok'] ? 'sim' : 'não' ?> ·
-                            R$ <?= number_format($o['valor'], 2, ',', '.') ?> ·
-                            prazo=<?= $obtPrazo ?> ·
-                            grátis=<?= $o['gratis'] ? 'sim' : 'não' ?>
-                        </td>
-                        <td>
-                            <span class="badge <?= $item['passou'] ? 'badge-ok' : 'badge-fail' ?>">
-                                <?= $item['passou'] ? 'OK' : 'FALHOU' ?>
-                            </span>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
 
-        <h2>Simulador de Pedidos</h2>
-        <table>
-            <thead>
+    <h2>Simulador de Pedidos</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Pedido</th>
+                <th>Peso (kg)</th>
+                <th>Região</th>
+                <th>Valor (R$)</th>
+                <th>Expresso</th>
+                <th>Mensagem</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($mensagensSimuladas as $linha): ?>
+                <?php
+                $p = $linha['pedido'];
+                $m = $linha['resultado']['mensagem'];
+                ?>
                 <tr>
-                    <th>Pedido</th>
-                    <th>Dados</th>
-                    <th>Mensagem retornada</th>
+                    <td><?= e($p['descricao']) ?></td>
+                    <td><?= e(number_format($p['peso'], 3, ',', '.')) ?></td>
+                    <td><?= e($p['regiao']) ?></td>
+                    <td>R$ <?= e(number_format($p['pedido'], 2, ',', '.')) ?></td>
+                    <td><?= $p['expresso'] ? 'sim' : 'não' ?></td>
+                    <td><?= e($m) ?></td>
                 </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($pedidosSimulados as $p): ?>
-                    <?php $res = calcularFrete($p['peso'], $p['regiao'], $p['pedido'], $p['expresso']); ?>
-                    <tr>
-                        <td><strong><?= htmlspecialchars($p['descricao'], ENT_QUOTES, 'UTF-8') ?></strong></td>
-                        <td>
-                            <?= $p['peso'] ?> kg ·
-                            <?= htmlspecialchars($p['regiao'], ENT_QUOTES, 'UTF-8') ?> ·
-                            R$ <?= number_format($p['pedido'], 2, ',', '.') ?> ·
-                            <?= $p['expresso'] ? 'expresso' : 'normal' ?>
-                        </td>
-                        <td><?= htmlspecialchars($res['mensagem'], ENT_QUOTES, 'UTF-8') ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
 </body>
 </html>
